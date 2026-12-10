@@ -1,0 +1,1839 @@
+<!DOCTYPE html>
+<html lang="pt-PT">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
+  <title>CyberQuest TIC — RPG Educativo 8.º Ano</title>
+  <script src="https://cdn.tailwindcss.com"></script>
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;600;700;800&family=JetBrains+Mono:wght@500;700&display=swap" rel="stylesheet">
+  <style>
+    * {
+      box-sizing: border-box;
+      user-select: none;
+      -webkit-tap-highlight-color: transparent;
+    }
+    body {
+      font-family: 'Inter', sans-serif;
+      background-color: #0b0f19;
+      color: #f1f5f9;
+      margin: 0;
+      overflow-x: hidden;
+    }
+    .font-mono-code {
+      font-family: 'JetBrains Mono', monospace;
+    }
+    canvas#gameCanvas {
+      display: block;
+      width: 100%;
+      height: 100%;
+      border-radius: 0.75rem;
+      image-rendering: auto;
+    }
+    /* Animações suaves para modais e medalhas */
+    @keyframes popIn {
+      0% { transform: scale(0.92); opacity: 0; }
+      100% { transform: scale(1); opacity: 1; }
+    }
+    .animate-pop {
+      animation: popIn 0.22s cubic-bezier(0.16, 1, 0.3, 1) forwards;
+    }
+    @keyframes pulseGlow {
+      0%, 100% { box-shadow: 0 0 15px rgba(56, 189, 248, 0.25); }
+      50% { box-shadow: 0 0 28px rgba(56, 189, 248, 0.55); }
+    }
+    .glow-card {
+      animation: pulseGlow 3s infinite;
+    }
+    /* Scrollbar personalizada */
+    ::-webkit-scrollbar { width: 6px; height: 6px; }
+    ::-webkit-scrollbar-track { background: #1e293b; border-radius: 4px; }
+    ::-webkit-scrollbar-thumb { background: #475569; border-radius: 4px; }
+  </style>
+</head>
+<body class="min-h-screen flex flex-col bg-slate-950 text-slate-100">
+
+  <!-- ===================================================================== -->
+  <!-- CABEÇALHO SUPERIOR (HUD E CONTROLOS GLOBAIS)                          -->
+  <!-- ===================================================================== -->
+  <header class="w-full bg-slate-900/90 border-b border-slate-800 backdrop-blur-md sticky top-0 z-30">
+    <div class="max-w-6xl mx-auto px-3 sm:px-6 py-2.5 flex flex-wrap items-center justify-between gap-2">
+      <!-- Logótipo e Título -->
+      <div class="flex items-center gap-2.5">
+        <div class="w-9 h-9 rounded-xl bg-gradient-to-br from-cyan-500 to-indigo-600 flex items-center justify-center font-bold text-white shadow-lg shadow-cyan-500/20">
+          🛡️
+        </div>
+        <div>
+          <h1 class="text-base sm:text-lg font-extrabold tracking-tight leading-none text-white">
+            CyberQuest <span class="text-cyan-400">TIC</span>
+          </h1>
+          <p class="text-[11px] text-slate-400 font-medium">8.º Ano • Aprendizagens Essenciais</p>
+        </div>
+      </div>
+
+      <!-- Barra de Estado durante o jogo -->
+      <div id="hudStats" class="hidden flex-wrap items-center gap-2 sm:gap-4 text-xs sm:text-sm">
+        <div class="bg-slate-800/90 border border-slate-700 px-2.5 py-1 rounded-lg flex items-center gap-1.5" title="Energia / Vidas">
+          <span id="hudHearts">❤️❤️❤️</span>
+        </div>
+        <div class="bg-slate-800/90 border border-slate-700 px-2.5 py-1 rounded-lg flex items-center gap-1.5 font-mono-code" title="Chaves de Segurança recolhidas">
+          <span>🔑</span>
+          <span id="hudKeys" class="font-bold text-amber-400">0/3</span>
+        </div>
+        <div class="bg-slate-800/90 border border-slate-700 px-2.5 py-1 rounded-lg flex items-center gap-1.5 font-mono-code" title="Pontuação">
+          <span>⭐</span>
+          <span id="hudScore" class="font-bold text-cyan-400">0</span>
+        </div>
+        <div class="hidden md:flex bg-slate-800/90 border border-slate-700 px-2.5 py-1 rounded-lg items-center gap-1.5 font-mono-code" title="Tempo decorrido">
+          <span>⏱️</span>
+          <span id="hudTimer" class="text-slate-300">00:00</span>
+        </div>
+      </div>
+
+      <!-- Botões de Ação Rápida -->
+      <div class="flex items-center gap-1.5 sm:gap-2">
+        <button id="btnTrophies" onclick="abrirModalMedalhas()" class="px-2.5 py-1.5 rounded-lg bg-amber-500/15 hover:bg-amber-500/25 border border-amber-500/40 text-amber-300 text-xs sm:text-sm font-semibold flex items-center gap-1.5 transition cursor-pointer">
+          <span>🏅</span>
+          <span class="hidden sm:inline">Medalhas</span>
+          <span id="badgeCount" class="bg-amber-500 text-slate-950 text-[11px] font-extrabold px-1.5 py-0.2 rounded-full">0</span>
+        </button>
+
+        <button id="btnNewMap" onclick="regenerarMapaAtual()" class="hidden px-2.5 py-1.5 rounded-lg bg-slate-800 hover:bg-slate-700 border border-slate-700 text-slate-200 text-xs sm:text-sm font-semibold items-center gap-1 transition cursor-pointer" title="Gerar novo labirinto aleatório">
+          <span>🔄</span>
+          <span class="hidden md:inline">Novo Mapa</span>
+        </button>
+
+        <button id="btnMenu" onclick="voltarAoMenu()" class="hidden px-2.5 py-1.5 rounded-lg bg-slate-800 hover:bg-slate-700 border border-slate-700 text-slate-200 text-xs sm:text-sm font-semibold items-center gap-1 transition cursor-pointer">
+          <span>🏠</span>
+          <span class="hidden sm:inline">Mundos</span>
+        </button>
+
+        <button id="btnSound" onclick="alternarSom()" class="p-1.5 sm:px-2.5 sm:py-1.5 rounded-lg bg-slate-800 hover:bg-slate-700 border border-slate-700 text-slate-200 text-xs sm:text-sm font-semibold transition cursor-pointer" title="Ativar/Desativar Som">
+          🔊
+        </button>
+      </div>
+    </div>
+  </header>
+
+  <!-- ===================================================================== -->
+  <!-- CONTEÚDO PRINCIPAL                                                    -->
+  <!-- ===================================================================== -->
+  <main class="flex-1 max-w-6xl w-full mx-auto px-3 sm:px-6 py-4 flex flex-col justify-center">
+
+    <!-- 1. ECRÃ INICIAL: ESCOLHA DE MUNDO E IDENTIFICAÇÃO DO ALUNO -->
+    <section id="menuScreen" class="space-y-6 animate-pop">
+      <div class="bg-gradient-to-br from-slate-900 via-slate-900 to-indigo-950/60 border border-slate-800 rounded-2xl p-5 sm:p-8 shadow-2xl glow-card">
+        <div class="flex flex-col lg:flex-row lg:items-center justify-between gap-6">
+          <div class="space-y-3 max-w-2xl">
+            <span class="inline-flex items-center gap-1.5 px-3 py-1 rounded-full text-xs font-bold bg-cyan-500/15 text-cyan-300 border border-cyan-500/30">
+              🎮 Missão TIC • 8.º Ano
+            </span>
+            <h2 class="text-2xl sm:text-4xl font-extrabold text-white tracking-tight">
+              Explora o labirinto, responde aos desafios e conquista <span class="text-transparent bg-clip-text bg-gradient-to-r from-cyan-400 to-amber-300">Medalhas para o Teams!</span>
+            </h2>
+            <p class="text-slate-300 text-sm sm:text-base leading-relaxed">
+              Cada mapa é gerado automaticamente. Encontra os <strong>Terminais de Segurança</strong>, responde corretamente às perguntas das Aprendizagens Essenciais de TIC para recolher as <strong>3 Chaves</strong> e desbloqueia o <strong>Portal de Saída</strong>.
+            </p>
+          </div>
+
+          <!-- Cartão de Identificação do Aluno (usado nas medalhas PNG) -->
+          <div class="bg-slate-950/80 border border-slate-800 rounded-xl p-4 w-full lg:w-80 space-y-3">
+            <label for="studentNameInput" class="block text-xs font-bold uppercase tracking-wider text-slate-400">
+              👤 Nome do Aluno (para os Crachás)
+            </label>
+            <input
+              id="studentNameInput"
+              type="text"
+              maxlength="28"
+              placeholder="Ex.: Sofia Martins - 8.º B"
+              class="w-full px-3 py-2 rounded-lg bg-slate-900 border border-slate-700 text-sm text-white placeholder-slate-500 focus:outline-none focus:border-cyan-400"
+            />
+            <div class="flex items-center justify-between text-xs text-slate-400 pt-1">
+              <span>Progresso guardado localmente</span>
+              <span id="menuTotalScore" class="font-mono-code font-bold text-cyan-400">0 pts</span>
+            </div>
+          </div>
+        </div>
+      </div>
+
+      <!-- Grelha dos 4 Mundos / Temas Visuais -->
+      <div>
+        <div class="flex items-center justify-between mb-3">
+          <h3 class="text-sm sm:text-base font-bold uppercase tracking-wider text-slate-400">
+            Escolhe o Cenário da Aventura (ou joga por ordem)
+          </h3>
+          <span class="text-xs text-slate-500">4 estilos visuais • Mapas infinitos</span>
+        </div>
+
+        <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
+          <!-- Mundo 1: Escola Digital -->
+          <button onclick="iniciarNivel(0)" class="group text-left bg-slate-900 hover:bg-slate-800/90 border border-slate-800 hover:border-sky-400/60 rounded-2xl p-4 transition-all duration-200 flex flex-col justify-between shadow-lg cursor-pointer">
+            <div>
+              <div class="w-full h-28 rounded-xl mb-3 bg-gradient-to-br from-sky-500/20 to-blue-700/20 border border-sky-500/30 flex items-center justify-center text-5xl group-hover:scale-105 transition-transform">
+                🏫
+              </div>
+              <div class="flex items-center justify-between mb-1">
+                <span class="text-[11px] font-bold uppercase tracking-wider text-sky-400">Mundo 1</span>
+                <span id="status-world-0" class="text-xs text-slate-500">Disponível</span>
+              </div>
+              <h4 class="text-lg font-extrabold text-white group-hover:text-sky-300 transition-colors">Escola Digital</h4>
+              <p class="text-xs text-slate-400 mt-1 leading-relaxed">
+                Laboratórios de informática, servidores escolares e redes Wi-Fi.
+              </p>
+            </div>
+            <div class="mt-4 pt-3 border-t border-slate-800 flex items-center justify-between text-xs font-semibold text-sky-400">
+              <span>Jogar Nível 1</span>
+              <span>→</span>
+            </div>
+          </button>
+
+          <!-- Mundo 2: Ciberespaço / Matriz Hacker -->
+          <button onclick="iniciarNivel(1)" class="group text-left bg-slate-900 hover:bg-slate-800/90 border border-slate-800 hover:border-emerald-400/60 rounded-2xl p-4 transition-all duration-200 flex flex-col justify-between shadow-lg cursor-pointer">
+            <div>
+              <div class="w-full h-28 rounded-xl mb-3 bg-gradient-to-br from-emerald-500/20 to-teal-900/30 border border-emerald-500/30 flex items-center justify-center text-5xl group-hover:scale-105 transition-transform">
+                💻
+              </div>
+              <div class="flex items-center justify-between mb-1">
+                <span class="text-[11px] font-bold uppercase tracking-wider text-emerald-400">Mundo 2</span>
+                <span id="status-world-1" class="text-xs text-slate-500">Disponível</span>
+              </div>
+              <h4 class="text-lg font-extrabold text-white group-hover:text-emerald-300 transition-colors">Ciberespaço Neon</h4>
+              <p class="text-xs text-slate-400 mt-1 leading-relaxed">
+                Firewalls, encriptação de dados e defesa contra ciberataques.
+              </p>
+            </div>
+            <div class="mt-4 pt-3 border-t border-slate-800 flex items-center justify-between text-xs font-semibold text-emerald-400">
+              <span>Jogar Nível 2</span>
+              <span>→</span>
+            </div>
+          </button>
+
+          <!-- Mundo 3: Masmorra Medieval -->
+          <button onclick="iniciarNivel(2)" class="group text-left bg-slate-900 hover:bg-slate-800/90 border border-slate-800 hover:border-amber-400/60 rounded-2xl p-4 transition-all duration-200 flex flex-col justify-between shadow-lg cursor-pointer">
+            <div>
+              <div class="w-full h-28 rounded-xl mb-3 bg-gradient-to-br from-amber-500/20 to-orange-900/30 border border-amber-500/30 flex items-center justify-center text-5xl group-hover:scale-105 transition-transform">
+                🏰
+              </div>
+              <div class="flex items-center justify-between mb-1">
+                <span class="text-[11px] font-bold uppercase tracking-wider text-amber-400">Mundo 3</span>
+                <span id="status-world-2" class="text-xs text-slate-500">Disponível</span>
+              </div>
+              <h4 class="text-lg font-extrabold text-white group-hover:text-amber-300 transition-colors">Masmorra do Saber</h4>
+              <p class="text-xs text-slate-400 mt-1 leading-relaxed">
+                Corredores de pedra, tochas e guardiões dos Direitos de Autor.
+              </p>
+            </div>
+            <div class="mt-4 pt-3 border-t border-slate-800 flex items-center justify-between text-xs font-semibold text-amber-400">
+              <span>Jogar Nível 3</span>
+              <span>→</span>
+            </div>
+          </button>
+
+          <!-- Mundo 4: Estação Espacial -->
+          <button onclick="iniciarNivel(3)" class="group text-left bg-slate-900 hover:bg-slate-800/90 border border-slate-800 hover:border-purple-400/60 rounded-2xl p-4 transition-all duration-200 flex flex-col justify-between shadow-lg cursor-pointer">
+            <div>
+              <div class="w-full h-28 rounded-xl mb-3 bg-gradient-to-br from-purple-500/20 to-indigo-950/40 border border-purple-500/30 flex items-center justify-center text-5xl group-hover:scale-105 transition-transform">
+                🚀
+              </div>
+              <div class="flex items-center justify-between mb-1">
+                <span class="text-[11px] font-bold uppercase tracking-wider text-purple-400">Mundo 4</span>
+                <span id="status-world-3" class="text-xs text-slate-500">Disponível</span>
+              </div>
+              <h4 class="text-lg font-extrabold text-white group-hover:text-purple-300 transition-colors">Estação Orbital</h4>
+              <p class="text-xs text-slate-400 mt-1 leading-relaxed">
+                Módulos espaciais, algoritmos e pensamento computacional.
+              </p>
+            </div>
+            <div class="mt-4 pt-3 border-t border-slate-800 flex items-center justify-between text-xs font-semibold text-purple-400">
+              <span>Jogar Nível 4</span>
+              <span>→</span>
+            </div>
+          </button>
+        </div>
+      </div>
+
+      <!-- Legenda Rápida -->
+      <div class="bg-slate-900/60 border border-slate-800/80 rounded-xl p-4 flex flex-wrap items-center justify-between gap-4 text-xs text-slate-400">
+        <div class="flex flex-wrap items-center gap-4">
+          <span class="flex items-center gap-1.5"><strong class="text-white">⌨️ Controlos:</strong> Setas ou WASD (ou botões táteis)</span>
+          <span class="flex items-center gap-1.5"><strong class="text-amber-400">🖥️ Terminais:</strong> Responde para ganhar chaves</span>
+          <span class="flex items-center gap-1.5"><strong class="text-cyan-400">💎 Bónus:</strong> Recolhe cristais de dados extra</span>
+        </div>
+        <span class="text-slate-500">100% compatível com PC, Tablet e Telemóvel</span>
+      </div>
+    </section>
+
+    <!-- 2. ECRÃ DE JOGO (CANVAS + D-PAD TÁTIL + BARRA DE MISSÃO) -->
+    <section id="gameScreen" class="hidden flex-col gap-3">
+      <!-- Banner de Missão Atual -->
+      <div class="bg-slate-900 border border-slate-800 rounded-xl px-4 py-2.5 flex flex-wrap items-center justify-between gap-2">
+        <div class="flex items-center gap-2.5">
+          <span id="worldBadgeIcon" class="text-xl">🏫</span>
+          <div>
+            <h2 id="worldTitleDisplay" class="text-sm sm:text-base font-bold text-white leading-tight">Mundo 1: Escola Digital</h2>
+            <p id="missionObjectiveText" class="text-xs text-slate-400">Encontra os 3 Terminais e responde às perguntas para abrir o Portal!</p>
+          </div>
+        </div>
+        <div class="flex items-center gap-3 text-xs">
+          <span id="comboIndicator" class="hidden px-2.5 py-1 rounded-full bg-amber-500/20 text-amber-300 border border-amber-500/40 font-bold">
+            🔥 Combo x2
+          </span>
+          <span class="text-slate-400 hidden sm:inline">Usa <strong>WASD</strong> / <strong>Setas</strong> para mover</span>
+        </div>
+      </div>
+
+      <!-- Contentor Responsivo do Canvas -->
+      <div id="canvasWrapper" class="relative w-full bg-slate-900 border-2 border-slate-800 rounded-2xl shadow-2xl overflow-hidden" style="height: min(64vh, 560px);">
+        <canvas id="gameCanvas"></canvas>
+
+        <!-- Notificação flutuante dentro do jogo (Toast) -->
+        <div id="gameToast" class="pointer-events-none absolute top-3 left-1/2 -translate-x-1/2 px-4 py-2 rounded-full bg-slate-950/90 border border-cyan-500/40 text-xs sm:text-sm font-semibold text-cyan-200 shadow-lg opacity-0 transition-opacity duration-300">
+          Mensagem
+        </div>
+      </div>
+
+      <!-- Controlos Táteis para Telemóvel / Tablet (ou clique com rato) -->
+      <div class="flex items-center justify-between sm:justify-center gap-6 pt-1">
+        <div class="grid grid-cols-3 gap-1.5 w-36 sm:w-40">
+          <div></div>
+          <button onpointerdown="moverJogador(0, -1)" class="h-11 rounded-xl bg-slate-800 active:bg-cyan-600 border border-slate-700 flex items-center justify-center text-lg font-bold shadow cursor-pointer" aria-label="Cima">▲</button>
+          <div></div>
+          <button onpointerdown="moverJogador(-1, 0)" class="h-11 rounded-xl bg-slate-800 active:bg-cyan-600 border border-slate-700 flex items-center justify-center text-lg font-bold shadow cursor-pointer" aria-label="Esquerda">◀</button>
+          <button onpointerdown="moverJogador(0, 1)" class="h-11 rounded-xl bg-slate-800 active:bg-cyan-600 border border-slate-700 flex items-center justify-center text-lg font-bold shadow cursor-pointer" aria-label="Baixo">▼</button>
+          <button onpointerdown="moverJogador(1, 0)" class="h-11 rounded-xl bg-slate-800 active:bg-cyan-600 border border-slate-700 flex items-center justify-center text-lg font-bold shadow cursor-pointer" aria-label="Direita">▶</button>
+        </div>
+
+        <div class="text-xs text-slate-400 max-w-xs space-y-1">
+          <p class="font-semibold text-slate-300">Legenda do Mapa:</p>
+          <p>🖥️ Terminal de Pergunta &nbsp;•&nbsp; 💎 Bónus (+50 pts)</p>
+          <p>🚪 Portal (abre com 3 🔑) &nbsp;•&nbsp; ❤️ Kit Energia</p>
+        </div>
+      </div>
+    </section>
+
+  </main>
+
+  <!-- ===================================================================== -->
+  <!-- MODAL DE PERGUNTA EDUCATIVA (QUIZ TIC 8.º ANO)                        -->
+  <!-- ===================================================================== -->
+  <div id="quizModal" class="hidden fixed inset-0 z-50 bg-slate-950/85 backdrop-blur-sm flex items-center justify-center p-3 sm:p-4">
+    <div class="bg-slate-900 border border-slate-700 rounded-2xl max-w-xl w-full p-5 sm:p-6 shadow-2xl animate-pop space-y-4">
+      <div class="flex items-center justify-between gap-2">
+        <span id="quizTopicBadge" class="px-3 py-1 rounded-full text-xs font-bold bg-cyan-500/15 text-cyan-300 border border-cyan-500/30">
+          Segurança e Privacidade
+        </span>
+        <span class="text-xs font-mono-code text-slate-400">Desafio TIC • 8.º Ano</span>
+      </div>
+
+      <h3 id="quizQuestionText" class="text-base sm:text-lg font-bold text-white leading-snug">
+        Pergunta aqui...
+      </h3>
+
+      <!-- Opções de Resposta -->
+      <div id="quizOptionsContainer" class="space-y-2.5">
+        <!-- Gerado dinamicamente via JS -->
+      </div>
+
+      <!-- Caixa de Feedback Educativo (aparece após responder) -->
+      <div id="quizFeedbackBox" class="hidden rounded-xl p-3.5 text-xs sm:text-sm leading-relaxed border">
+        <p id="quizFeedbackTitle" class="font-bold mb-1"></p>
+        <p id="quizFeedbackExplanation" class="text-slate-200"></p>
+      </div>
+
+      <div class="flex justify-end pt-1">
+        <button id="quizContinueBtn" onclick="fecharModalQuiz()" class="hidden px-5 py-2.5 rounded-xl bg-cyan-500 hover:bg-cyan-400 text-slate-950 font-extrabold text-sm transition cursor-pointer">
+          Continuar Aventura →
+        </button>
+      </div>
+    </div>
+  </div>
+
+  <!-- ===================================================================== -->
+  <!-- MODAL DE VITÓRIA / FIM DE NÍVEL                                       -->
+  <!-- ===================================================================== -->
+  <div id="victoryModal" class="hidden fixed inset-0 z-50 bg-slate-950/85 backdrop-blur-sm flex items-center justify-center p-3 sm:p-4">
+    <div class="bg-slate-900 border border-amber-500/40 rounded-2xl max-w-lg w-full p-6 shadow-2xl animate-pop text-center space-y-4">
+      <div class="text-5xl">🏆</div>
+      <div>
+        <span class="text-xs font-bold uppercase tracking-widest text-amber-400">Missão Concluída!</span>
+        <h3 id="victoryWorldTitle" class="text-2xl font-extrabold text-white mt-1">Escola Digital Dominada</h3>
+      </div>
+
+      <div class="grid grid-cols-3 gap-2 bg-slate-950/80 border border-slate-800 rounded-xl p-3 text-center">
+        <div>
+          <span class="block text-[11px] text-slate-400">Pontuação</span>
+          <span id="victoryScore" class="text-lg font-extrabold text-cyan-400 font-mono-code">0</span>
+        </div>
+        <div>
+          <span class="block text-[11px] text-slate-400">Tempo</span>
+          <span id="victoryTime" class="text-lg font-extrabold text-white font-mono-code">00:00</span>
+        </div>
+        <div>
+          <span class="block text-[11px] text-slate-400">Precisão</span>
+          <span id="victoryAccuracy" class="text-lg font-extrabold text-emerald-400 font-mono-code">100%</span>
+        </div>
+      </div>
+
+      <!-- Nova medalha desbloqueada (se aplicável) -->
+      <div id="victoryNewBadgeBox" class="hidden bg-amber-500/10 border border-amber-500/40 rounded-xl p-3 text-left flex items-center gap-3">
+        <span id="victoryNewBadgeIcon" class="text-3xl">🏅</span>
+        <div class="flex-1">
+          <p class="text-xs font-bold text-amber-300 uppercase">Nova Medalha Desbloqueada!</p>
+          <p id="victoryNewBadgeName" class="text-sm font-extrabold text-white">Nome da Medalha</p>
+        </div>
+      </div>
+
+      <div class="flex flex-col sm:flex-row gap-2.5 pt-2">
+        <button onclick="abrirModalMedalhasFromVictory()" class="flex-1 px-4 py-2.5 rounded-xl bg-amber-500 hover:bg-amber-400 text-slate-950 font-extrabold text-sm transition cursor-pointer">
+          🏅 Ver / Baixar Medalha Teams
+        </button>
+        <button id="btnNextWorld" onclick="avancarProximoMundo()" class="flex-1 px-4 py-2.5 rounded-xl bg-cyan-500 hover:bg-cyan-400 text-slate-950 font-extrabold text-sm transition cursor-pointer">
+          Próximo Mundo →
+        </button>
+      </div>
+      <button onclick="fecharModalVitoriaVoltarMenu()" class="text-xs text-slate-400 hover:text-white underline cursor-pointer">
+        Voltar ao menu principal
+      </button>
+    </div>
+  </div>
+
+  <!-- ===================================================================== -->
+  <!-- MODAL DE GAME OVER (SEM ENERGIA)                                      -->
+  <!-- ===================================================================== -->
+  <div id="gameOverModal" class="hidden fixed inset-0 z-50 bg-slate-950/85 backdrop-blur-sm flex items-center justify-center p-4">
+    <div class="bg-slate-900 border border-rose-500/40 rounded-2xl max-w-md w-full p-6 shadow-2xl animate-pop text-center space-y-4">
+      <div class="text-5xl">🪫</div>
+      <h3 class="text-2xl font-extrabold text-white">Ficaste sem Energia!</h3>
+      <p class="text-sm text-slate-300">
+        As falhas de segurança esgotaram o teu escudo. Revê as explicações das perguntas e tenta novamente num novo mapa!
+      </p>
+      <div class="flex gap-3 pt-2">
+        <button onclick="fecharGameOverMenu()" class="flex-1 px-4 py-2.5 rounded-xl bg-slate-800 hover:bg-slate-700 text-white font-bold text-sm cursor-pointer">
+          Menu
+        </button>
+        <button onclick="tentarNovamenteNivel()" class="flex-1 px-4 py-2.5 rounded-xl bg-rose-500 hover:bg-rose-400 text-white font-extrabold text-sm cursor-pointer">
+          Tentar Novamente 🔄
+        </button>
+      </div>
+    </div>
+  </div>
+
+  <!-- ===================================================================== -->
+  <!-- MODAL DA SALA DE MEDALHAS E EXPORTAÇÃO PNG PARA O MICROSOFT TEAMS     -->
+  <!-- ===================================================================== -->
+  <div id="trophiesModal" class="hidden fixed inset-0 z-50 bg-slate-950/85 backdrop-blur-sm flex items-center justify-center p-3 sm:p-4">
+    <div class="bg-slate-900 border border-slate-700 rounded-2xl max-w-3xl w-full max-h-[90vh] flex flex-col shadow-2xl animate-pop">
+      <div class="p-4 sm:p-5 border-b border-slate-800 flex items-center justify-between">
+        <div>
+          <h3 class="text-lg sm:text-xl font-extrabold text-white flex items-center gap-2">
+            <span>🏅</span> Sala de Medalhas • Microsoft Teams
+          </h3>
+          <p class="text-xs text-slate-400">
+            Descarrega os teus crachás em PNG para partilhar no chat da turma ou usar como avatar!
+          </p>
+        </div>
+        <button onclick="fecharModalMedalhas()" class="w-8 h-8 rounded-lg bg-slate-800 hover:bg-slate-700 text-slate-300 font-bold cursor-pointer">
+          ✕
+        </button>
+      </div>
+
+      <!-- Campo rápido para alterar nome antes de gerar o PNG -->
+      <div class="px-4 sm:px-5 py-3 bg-slate-950/60 border-b border-slate-800 flex flex-wrap items-center justify-between gap-2">
+        <div class="flex items-center gap-2 flex-1 min-w-[220px]">
+          <span class="text-xs font-bold text-slate-400">Nome no Crachá:</span>
+          <input id="badgeModalNameInput" type="text" maxlength="28" placeholder="Escreve o teu nome..." class="flex-1 px-2.5 py-1 rounded-lg bg-slate-900 border border-slate-700 text-xs text-white focus:outline-none focus:border-amber-400" />
+        </div>
+        <span class="text-[11px] text-slate-500">Cada medalha inclui código único de validação</span>
+      </div>
+
+      <!-- Lista de Medalhas -->
+      <div id="badgesGrid" class="p-4 sm:p-5 overflow-y-auto grid grid-cols-1 sm:grid-cols-2 gap-3.5">
+        <!-- Preenchido dinamicamente -->
+      </div>
+    </div>
+  </div>
+
+  <!-- Canvas oculto usado para desenhar e exportar as medalhas PNG em alta resolução -->
+  <canvas id="badgeExportCanvas" width="600" height="600" class="hidden"></canvas>
+
+  <!-- ===================================================================== -->
+  <!-- LÓGICA DO JOGO, BANCO DE PERGUNTAS E MOTOR GRÁFICO/ÁUDIO               -->
+  <!-- ===================================================================== -->
+  <script>
+    /**
+     * =========================================================================
+     * 1. BANCO DE PERGUNTAS (APRENDIZAGENS ESSENCIAIS DE TIC - 8.º ANO)
+     * =========================================================================
+     * Podes editar, adicionar ou remover perguntas facilmente aqui!
+     * Estrutura de cada objeto:
+     *  - tema: Categoria das Aprendizagens Essenciais
+     *  - pergunta: Enunciado claro em Português de Portugal
+     *  - opcoes: Lista de 4 hipóteses
+     *  - correta: Índice da resposta certa (0, 1, 2 ou 3)
+     *  - explicacao: Mensagem educativa mostrada ao aluno
+     */
+    const BANCO_PERGUNTAS = [
+      // --- TEMA 1: SEGURANÇA E PRIVACIDADE ---
+      {
+        tema: "Segurança e Privacidade",
+        pergunta: "Recebes um e-mail supostamente do teu banco a pedir para clicares num link urgente e confirmares a tua palavra-passe. Como se chama este ataque?",
+        opcoes: [
+          "Phishing",
+          "Backup na Cloud",
+          "Encriptação Simétrica",
+          "Overclocking"
+        ],
+        correta: 0,
+        explicacao: "O Phishing é uma técnica de fraude online que tenta enganar o utilizador (imitando entidades reais) para roubar palavras-passe ou dados bancários."
+      },
+      {
+        tema: "Segurança e Privacidade",
+        pergunta: "Qual das seguintes opções representa a palavra-passe mais segura?",
+        opcoes: [
+          "benfica2011",
+          "123456789",
+          "C@fe!Verde#8Ano26",
+          "qwertyuiop"
+        ],
+        correta: 2,
+        explicacao: "Uma palavra-passe forte deve ser longa (12+ caracteres) e misturar letras maiúsculas, minúsculas, números e símbolos, sem datas de nascimento óbvias."
+      },
+      {
+        tema: "Segurança e Privacidade",
+        pergunta: "O que significa ativar a Autenticação de Dois Fatores (2FA) numa conta?",
+        opcoes: [
+          "Ter duas palavras-passe iguais em dois sites diferentes",
+          "Exigir um segundo passo de verificação (ex.: código no telemóvel) além da palavra-passe",
+          "Partilhar a conta com dois colegas de turma",
+          "Apagar o histórico do navegador duas vezes por dia"
+        ],
+        correta: 1,
+        explicacao: "A 2FA adiciona uma camada extra de proteção: mesmo que alguém descubra a tua palavra-passe, não consegue entrar sem o segundo código."
+      },
+      {
+        tema: "Segurança e Privacidade",
+        pergunta: "Qual é o objetivo principal de um software do tipo Ransomware?",
+        opcoes: [
+          "Acelerar a ligação Wi-Fi da escola",
+          "Bloquear ou encriptar os ficheiros do computador e exigir um resgate em dinheiro",
+          "Corrigir erros ortográficos automaticamente",
+          "Criar cópias de segurança gratuitas"
+        ],
+        correta: 1,
+        explicacao: "O Ransomware sequestra os dados da vítima através de encriptação e exige pagamento para devolver o acesso. Ter backups offline é a melhor prevenção."
+      },
+
+      // --- TEMA 2: PEGADA DIGITAL E CIDADANIA ---
+      {
+        tema: "Pegada Digital e Cidadania",
+        pergunta: "O que é a nossa 'Pegada Digital'?",
+        opcoes: [
+          "A marca do dedo no ecrã tátil do telemóvel",
+          "O rasto de dados, publicações, gostos e pesquisas que deixamos ao usar a Internet",
+          "Um programa antivírus gratuito",
+          "O cabo de rede ligado ao router"
+        ],
+        correta: 1,
+        explicacao: "Tudo o que publicamos, comentamos ou partilhamos online constrói a nossa pegada digital, que pode permanecer acessível durante muitos anos."
+      },
+      {
+        tema: "Pegada Digital e Cidadania",
+        pergunta: "Antes de publicares uma fotografia de grupo onde aparecem colegas da tua turma numa rede social, o que deves fazer?",
+        opcoes: [
+          "Publicar imediatamente sem avisar ninguém",
+          "Pedir autorização aos colegas que aparecem na fotografia",
+          "Identificar a morada exata da casa de cada um",
+          "Colocar a conta em modo público para ter mais gostos"
+        ],
+        correta: 1,
+        explicacao: "Respeitar o direito à imagem e a privacidade dos outros é fundamental na cidadania digital. Nunca publiques fotos de terceiros sem consentimento."
+      },
+      {
+        tema: "Pegada Digital e Cidadania",
+        pergunta: "Se um colega estiver a ser vítima de cyberbullying num grupo de mensagens, qual é a atitude mais correta?",
+        opcoes: [
+          "Partilhar as mensagens para toda a escola ver",
+          "Ignorar e rir da situação",
+          "Não partilhar o conteúdo, guardar provas (capturas de ecrã) e pedir ajuda a um adulto/professor",
+          "Responder com mais insultos no grupo"
+        ],
+        correta: 2,
+        explicacao: "No cyberbullying, não devemos alimentar nem espalhar as agressões. Guardar evidências e alertar pais, professores ou a escola ajuda a travar o problema."
+      },
+
+      // --- TEMA 3: DIREITOS DE AUTOR E LICENCIAMENTO ---
+      {
+        tema: "Direitos de Autor",
+        pergunta: "Encontraste um texto na Internet para um trabalho de História. Se o copiares integralmente sem citar o autor, o que estás a cometer?",
+        opcoes: [
+          "Domínio Público",
+          "Plágio",
+          "Software Livre",
+          "Licenciamento Aberto"
+        ],
+        correta: 1,
+        explicacao: "Copiar o trabalho ou texto de outra pessoa fazendo-o passar por nosso é plágio e viola os Direitos de Autor. Devemos sempre parafrasear e citar as fontes."
+      },
+      {
+        tema: "Direitos de Autor",
+        pergunta: "Para que servem as licenças Creative Commons (CC) numa imagem ou música?",
+        opcoes: [
+          "Proibir totalmente o uso do ficheiro em qualquer computador",
+          "Permitir que o autor indique claramente em que condições outros podem usar ou partilhar a sua obra",
+          "Transformar qualquer ficheiro num vírus",
+          "Aumentar a resolução da imagem"
+        ],
+        correta: 1,
+        explicacao: "As licenças Creative Commons facilitam a partilha legal de obras criativas, definindo regras como atribuir crédito ao autor (BY) ou uso não comercial (NC)."
+      },
+      {
+        tema: "Direitos de Autor",
+        pergunta: "Quando uma obra entra em 'Domínio Público', o que significa?",
+        opcoes: [
+          "Que só pode ser vista por funcionários públicos",
+          "Que os direitos patrimoniais expiraram e pode ser usada livremente sem pagar direitos de autor",
+          "Que é ilegal descarregá-la",
+          "Que pertence a uma empresa privada"
+        ],
+        correta: 1,
+        explicacao: "Em Portugal e na UE, geralmente 70 anos após a morte do autor, a obra entra em Domínio Público, podendo ser usada e adaptada livremente."
+      },
+
+      // --- TEMA 4: REDES, PESQUISA E INFORMAÇÃO ---
+      {
+        tema: "Redes e Informação",
+        pergunta: "Num navegador web, o cadeado junto ao endereço 'https://...' indica principalmente que:",
+        opcoes: [
+          "O site nunca tem notícias falsas",
+          "A comunicação entre o teu dispositivo e o servidor está encriptada",
+          "O site pertence ao governo português",
+          "O computador não precisa de antivírus"
+        ],
+        correta: 1,
+        explicacao: "O protocolo HTTPS encripta os dados em trânsito (impedindo que sejam intercetados facilmente na rede), mas não garante por si só que o conteúdo seja verdadeiro."
+      },
+      {
+        tema: "Redes e Informação",
+        pergunta: "Qual é a melhor estratégia para verificar se uma notícia sensacionalista partilhada nas redes sociais é verdadeira?",
+        opcoes: [
+          "Acreditar se tiver muitos comentários",
+          "Verificar a data, o autor e confirmar se órgãos de comunicação credíveis noticiaram o mesmo facto",
+          "Partilhar logo no grupo da turma para perguntar",
+          "Olhar apenas para o título em letras maiúsculas"
+        ],
+        correta: 1,
+        explicacao: "Combater a desinformação (fake news) exige espírito crítico: verificar a fonte original, a data e cruzar a informação com fontes fidedignas."
+      },
+      {
+        tema: "Redes e Informação",
+        pergunta: "O que significa guardar ficheiros na 'Cloud' (Nuvem)?",
+        opcoes: [
+          "Guardar ficheiros apenas na pen USB",
+          "Armazenar dados em servidores remotos acedidos através da Internet",
+          "Enviar ficheiros por Bluetooth para a impressora",
+          "Apagar os ficheiros definitivamente"
+        ],
+        correta: 1,
+        explicacao: "A computação na nuvem (como o OneDrive do Teams ou Google Drive) guarda os ficheiros em datacenters seguros, permitindo aceder-lhes de qualquer lugar."
+      },
+
+      // --- TEMA 5: PENSAMENTO COMPUTACIONAL E PROGRAMAÇÃO ---
+      {
+        tema: "Pensamento Computacional",
+        pergunta: "Em programação, o que é um 'Algoritmo'?",
+        opcoes: [
+          "Uma peça física dentro do monitor",
+          "Uma sequência finita e ordenada de passos para resolver um problema",
+          "Um erro no teclado",
+          "Uma marca de computadores"
+        ],
+        correta: 1,
+        explicacao: "Um algoritmo é como uma receita passo a passo: define instruções claras e ordenadas para atingir um objetivo."
+      },
+      {
+        tema: "Pensamento Computacional",
+        pergunta: "Se quiseres que um robô repita a ação 'andar para a frente' 10 vezes sem escreveres 10 blocos iguais, que estrutura usas?",
+        opcoes: [
+          "Um ciclo (loop / repetição)",
+          "Uma variável de texto",
+          "Um comentário",
+          "Uma folha de cálculo"
+        ],
+        correta: 0,
+        explicacao: "Os ciclos (como 'repete 10 vezes' ou 'enquanto') permitem executar instruções repetidamente de forma eficiente."
+      },
+      {
+        tema: "Pensamento Computacional",
+        pergunta: "Num jogo, queres guardar o número de pontos do jogador que vai mudando ao longo da partida. Que elemento de programação deves criar?",
+        opcoes: [
+          "Uma Variável",
+          "Um Pixel",
+          "Um Cabo HDMI",
+          "Uma Fonte de Alimentação"
+        ],
+        correta: 0,
+        explicacao: "Uma variável é um espaço na memória com um nome (ex.: 'pontos') que guarda um valor que pode ser alterado durante a execução do programa."
+      }
+    ];
+
+    /**
+     * =========================================================================
+     * 2. CONFIGURAÇÃO DOS 4 MUNDOS / TEMAS VISUAIS
+     * =========================================================================
+     */
+    const MUNDOS = [
+      {
+        id: 0,
+        nome: "Escola Digital",
+        subtitulo: "Laboratórios e Redes Escolares",
+        icone: "🏫",
+        paleta: {
+          fundo: "#0f172a",
+          chaoA: "#1e293b",
+          chaoB: "#243147",
+          paredeTopo: "#38bdf8",
+          paredeFrente: "#0284c7",
+          paredeBorda: "#7dd3fc",
+          destaque: "#38bdf8",
+          jogador: "#facc15"
+        },
+        temasPreferidos: ["Segurança e Privacidade", "Pegada Digital e Cidadania"]
+      },
+      {
+        id: 1,
+        nome: "Ciberespaço Neon",
+        subtitulo: "Matriz de Servidores e Firewalls",
+        icone: "💻",
+        paleta: {
+          fundo: "#030712",
+          chaoA: "#061412",
+          chaoB: "#0a1f1c",
+          paredeTopo: "#10b981",
+          paredeFrente: "#047857",
+          paredeBorda: "#6ee7b7",
+          destaque: "#10b981",
+          jogador: "#22d3ee"
+        },
+        temasPreferidos: ["Segurança e Privacidade", "Redes e Informação"]
+      },
+      {
+        id: 2,
+        nome: "Masmorra do Saber",
+        subtitulo: "Guardiões dos Direitos de Autor",
+        icone: "🏰",
+        paleta: {
+          fundo: "#1c1917",
+          chaoA: "#292524",
+          chaoB: "#332e2c",
+          paredeTopo: "#d97706",
+          paredeFrente: "#92400e",
+          paredeBorda: "#fbbf24",
+          destaque: "#f59e0b",
+          jogador: "#f87171"
+        },
+        temasPreferidos: ["Direitos de Autor", "Pegada Digital e Cidadania"]
+      },
+      {
+        id: 3,
+        nome: "Estação Orbital",
+        subtitulo: "Módulo de Pensamento Computacional",
+        icone: "🚀",
+        paleta: {
+          fundo: "#090514",
+          chaoA: "#17112b",
+          chaoB: "#1f1738",
+          paredeTopo: "#a855f7",
+          paredeFrente: "#6b21a8",
+          paredeBorda: "#d8b4fe",
+          destaque: "#c084fc",
+          jogador: "#34d399"
+        },
+        temasPreferidos: ["Pensamento Computacional", "Redes e Informação"]
+      }
+    ];
+
+    /**
+     * =========================================================================
+     * 3. DEFINIÇÃO DAS MEDALHAS EXPORTÁVEIS PARA O MICROSOFT TEAMS
+     * =========================================================================
+     */
+    const MEDALHAS_DEFINICAO = [
+      {
+        id: "m_escola",
+        titulo: "Guardião da Escola Digital",
+        descricao: "Concluíste o Mundo 1 (Escola Digital) com sucesso.",
+        icone: "🏫",
+        corPrimaria: "#0284c7",
+        corSecundaria: "#38bdf8"
+      },
+      {
+        id: "m_ciber",
+        titulo: "Defensor do Ciberespaço",
+        descricao: "Superaste os firewalls do Mundo 2 (Ciberespaço Neon).",
+        icone: "🛡️",
+        corPrimaria: "#059669",
+        corSecundaria: "#34d399"
+      },
+      {
+        id: "m_masmorra",
+        titulo: "Paladino dos Direitos de Autor",
+        descricao: "Venceste os desafios do Mundo 3 (Masmorra do Saber).",
+        icone: "🏰",
+        corPrimaria: "#b45309",
+        corSecundaria: "#fbbf24"
+      },
+      {
+        id: "m_espaco",
+        titulo: "Comandante Algorítmico",
+        descricao: "Dominaste o Mundo 4 (Estação Orbital).",
+        icone: "🚀",
+        corPrimaria: "#7e22ce",
+        corSecundaria: "#c084fc"
+      },
+      {
+        id: "m_perfeito",
+        titulo: "Escudo Invicto (Zero Falhas)",
+        descricao: "Completaste um nível sem errar nenhuma pergunta de TIC!",
+        icone: "💎",
+        corPrimaria: "#0f766e",
+        corSecundaria: "#2dd4bf"
+      },
+      {
+        id: "m_mestre",
+        titulo: "Mestre TIC 8.º Ano",
+        descricao: "Concluíste todos os 4 mundos das Aprendizagens Essenciais!",
+        icone: "👑",
+        corPrimaria: "#be123c",
+        corSecundaria: "#fda4af"
+      }
+    ];
+
+    /**
+     * =========================================================================
+     * 4. MOTOR DE ÁUDIO PROCEDURAL (WEB AUDIO API - ZERO FICHEIROS EXTERNOS)
+     * =========================================================================
+     */
+    class SoundEngine {
+      constructor() {
+        this.ctx = null;
+        this.muted = false;
+      }
+
+      init() {
+        if (!this.ctx) {
+          const AudioCtx = window.AudioContext || window.webkitAudioContext;
+          if (AudioCtx) this.ctx = new AudioCtx();
+        }
+        if (this.ctx && this.ctx.state === "suspended") {
+          this.ctx.resume();
+        }
+      }
+
+      playTone(freq, type = "sine", duration = 0.12, gainVal = 0.12, delay = 0) {
+        if (this.muted) return;
+        this.init();
+        if (!this.ctx) return;
+
+        const now = this.ctx.currentTime + delay;
+        const osc = this.ctx.createOscillator();
+        const gain = this.ctx.createGain();
+
+        osc.type = type;
+        osc.frequency.setValueAtTime(freq, now);
+
+        gain.gain.setValueAtTime(gainVal, now);
+        gain.gain.exponentialRampToValueAtTime(0.001, now + duration);
+
+        osc.connect(gain);
+        gain.connect(this.ctx.destination);
+
+        osc.start(now);
+        osc.stop(now + duration);
+      }
+
+      step() {
+        this.playTone(190, "triangle", 0.05, 0.04);
+      }
+
+      pickup() {
+        this.playTone(587.33, "sine", 0.09, 0.12, 0);
+        this.playTone(880, "sine", 0.14, 0.12, 0.07);
+      }
+
+      terminalOpen() {
+        this.playTone(440, "square", 0.08, 0.08, 0);
+        this.playTone(554.37, "square", 0.1, 0.08, 0.07);
+      }
+
+      correct() {
+        this.playTone(523.25, "triangle", 0.11, 0.15, 0);
+        this.playTone(659.25, "triangle", 0.11, 0.15, 0.09);
+        this.playTone(783.99, "triangle", 0.22, 0.16, 0.18);
+      }
+
+      wrong() {
+        this.playTone(220, "sawtooth", 0.16, 0.12, 0);
+        this.playTone(164.81, "sawtooth", 0.24, 0.12, 0.14);
+      }
+
+      victory() {
+        const notes = [523.25, 659.25, 783.99, 1046.5];
+        notes.forEach((n, i) => {
+          this.playTone(n, "triangle", 0.18, 0.16, i * 0.11);
+        });
+      }
+    }
+
+    const sfx = new SoundEngine();
+
+    /**
+     * =========================================================================
+     * 5. ESTADO GLOBAL E PERSISTÊNCIA (LOCALSTORAGE)
+     * =========================================================================
+     */
+    const STORAGE_KEY = "cyberquest_tic_8ano_v1";
+
+    let progresso = {
+      nomeAluno: "",
+      pontosTotais: 0,
+      mundosConcluidos: [],
+      medalhasDesbloqueadas: []
+    };
+
+    function carregarProgresso() {
+      try {
+        const raw = localStorage.getItem(STORAGE_KEY);
+        if (raw) {
+          const parsed = JSON.parse(raw);
+          progresso = { ...progresso, ...parsed };
+        }
+      } catch (e) {
+        console.warn("Sem progresso guardado:", e);
+      }
+      atualizarUIMenu();
+    }
+
+    function guardarProgresso() {
+      try {
+        localStorage.setItem(STORAGE_KEY, JSON.stringify(progresso));
+      } catch (e) {
+        console.warn("Erro ao guardar progresso:", e);
+      }
+      atualizarUIMenu();
+    }
+
+    // Sincronizar nome do aluno entre inputs
+    document.addEventListener("DOMContentLoaded", () => {
+      carregarProgresso();
+      const inputMenu = document.getElementById("studentNameInput");
+      const inputModal = document.getElementById("badgeModalNameInput");
+
+      inputMenu.value = progresso.nomeAluno || "";
+      inputModal.value = progresso.nomeAluno || "";
+
+      inputMenu.addEventListener("input", (e) => {
+        progresso.nomeAluno = e.target.value;
+        inputModal.value = e.target.value;
+        guardarProgresso();
+      });
+
+      inputModal.addEventListener("input", (e) => {
+        progresso.nomeAluno = e.target.value;
+        inputMenu.value = e.target.value;
+        guardarProgresso();
+      });
+
+      window.addEventListener("resize", redimensionarCanvas);
+      window.addEventListener("keydown", tratarTeclado);
+    });
+
+    function atualizarUIMenu() {
+      document.getElementById("menuTotalScore").textContent = `${progresso.pontosTotais} pts`;
+      document.getElementById("badgeCount").textContent = progresso.medalhasDesbloqueadas.length;
+
+      MUNDOS.forEach((m) => {
+        const el = document.getElementById(`status-world-${m.id}`);
+        if (el) {
+          if (progresso.mundosConcluidos.includes(m.id)) {
+            el.textContent = "✅ Concluído";
+            el.className = "text-xs font-bold text-emerald-400";
+          } else {
+            el.textContent = "Disponível";
+            el.className = "text-xs text-slate-500";
+          }
+        }
+      });
+    }
+
+    /**
+     * =========================================================================
+     * 6. GERAÇÃO PROCEDURAL DE MAPAS E LÓGICA DO JOGO
+     * =========================================================================
+     */
+    const COLS = 17; // Ímpar para labirinto perfeito
+    const ROWS = 13; // Ímpar para labirinto perfeito
+    const CHAVES_NECESSARIAS = 3;
+
+    // Tipos de células do mapa:
+    // 0 = Chão, 1 = Parede, 2 = Terminal de Pergunta, 3 = Portal Saída, 4 = Cristal Bónus, 5 = Coração Energia
+    let jogo = {
+      ativo: false,
+      pausadoQuiz: false,
+      mundoId: 0,
+      mapa: [],
+      jogador: { x: 1, y: 1, renderX: 1, renderY: 1 },
+      chaves: 0,
+      vidas: 3,
+      maxVidas: 3,
+      pontosNivel: 0,
+      combo: 0,
+      acertos: 0,
+      erros: 0,
+      inicioTempo: 0,
+      tempoDecorrido: 0,
+      timerInterval: null,
+      perguntasUsadas: new Set(),
+      terminalAtual: null,
+      perguntaAtual: null,
+      particulas: [],
+      animFrameId: null
+    };
+
+    /**
+     * Gera um labirinto garantidamente solucionável usando Recursive Backtracker + aberturas extras
+     * para exploração fluida (menos corredores sem saída frustrantes).
+     */
+    function gerarLabirintoProcedural() {
+      const grid = Array.from({ length: ROWS }, () => Array(COLS).fill(1));
+
+      function esculpir(cx, cy) {
+        grid[cy][cx] = 0;
+        const dirs = [
+          [0, -2],
+          [2, 0],
+          [0, 2],
+          [-2, 0]
+        ].sort(() => Math.random() - 0.5);
+
+        for (const [dx, dy] of dirs) {
+          const nx = cx + dx;
+          const ny = cy + dy;
+          if (nx > 0 && nx < COLS - 1 && ny > 0 && ny < ROWS - 1 && grid[ny][nx] === 1) {
+            grid[cy + dy / 2][cx + dx / 2] = 0;
+            esculpir(nx, ny);
+          }
+        }
+      }
+
+      esculpir(1, 1);
+
+      // Abrir algumas paredes internas extra para criar rotas alternativas estilo RPG
+      for (let y = 2; y < ROWS - 2; y++) {
+        for (let x = 2; x < COLS - 2; x++) {
+          if (grid[y][x] === 1 && Math.random() < 0.16) {
+            const horiz = grid[y][x - 1] === 0 && grid[y][x + 1] === 0;
+            const vert = grid[y - 1][x] === 0 && grid[y + 1][x] === 0;
+            if (horiz || vert) grid[y][x] = 0;
+          }
+        }
+      }
+
+      // Recolher todas as posições livres longe do início (1,1)
+      const livres = [];
+      for (let y = 1; y < ROWS - 1; y++) {
+        for (let x = 1; x < COLS - 1; x++) {
+          if (grid[y][x] === 0 && !(x === 1 && y === 1)) {
+            const dist = Math.abs(x - 1) + Math.abs(y - 1);
+            livres.push({ x, y, dist });
+          }
+        }
+      }
+
+      // Ordenar por distância para colocar o Portal de Saída bem longe do início
+      livres.sort((a, b) => b.dist - a.dist);
+      const portalPos = livres.shift();
+      grid[portalPos.y][portalPos.x] = 3; // Portal
+
+      // Baralhar as restantes células livres
+      livres.sort(() => Math.random() - 0.5);
+
+      // Colocar 3 Terminais de Perguntas
+      for (let i = 0; i < CHAVES_NECESSARIAS && livres.length > 0; i++) {
+        const pos = livres.pop();
+        grid[pos.y][pos.x] = 2;
+      }
+
+      // Colocar 4 Cristais de Bónus
+      for (let i = 0; i < 4 && livres.length > 0; i++) {
+        const pos = livres.pop();
+        grid[pos.y][pos.x] = 4;
+      }
+
+      // Colocar 1 Coração de Energia extra
+      if (livres.length > 0) {
+        const pos = livres.pop();
+        grid[pos.y][pos.x] = 5;
+      }
+
+      return grid;
+    }
+
+    function iniciarNivel(mundoId) {
+      sfx.init();
+      const mundo = MUNDOS[mundoId];
+
+      jogo.ativo = true;
+      jogo.pausadoQuiz = false;
+      jogo.mundoId = mundoId;
+      jogo.mapa = gerarLabirintoProcedural();
+      jogo.jogador = { x: 1, y: 1, renderX: 1, renderY: 1 };
+      jogo.chaves = 0;
+      jogo.vidas = 3;
+      jogo.pontosNivel = 0;
+      jogo.combo = 0;
+      jogo.acertos = 0;
+      jogo.erros = 0;
+      jogo.particulas = [];
+      jogo.inicioTempo = Date.now();
+      jogo.tempoDecorrido = 0;
+
+      // Alternar ecrãs
+      document.getElementById("menuScreen").classList.add("hidden");
+      document.getElementById("gameScreen").classList.remove("hidden");
+      document.getElementById("gameScreen").classList.add("flex");
+
+      // Mostrar HUD e botões de jogo
+      document.getElementById("hudStats").classList.remove("hidden");
+      document.getElementById("hudStats").classList.add("flex");
+      document.getElementById("btnNewMap").classList.remove("hidden");
+      document.getElementById("btnNewMap").classList.add("flex");
+      document.getElementById("btnMenu").classList.remove("hidden");
+      document.getElementById("btnMenu").classList.add("flex");
+
+      // Atualizar textos do mundo
+      document.getElementById("worldBadgeIcon").textContent = mundo.icone;
+      document.getElementById("worldTitleDisplay").textContent = `Mundo ${mundo.id + 1}: ${mundo.nome}`;
+      document.getElementById("missionObjectiveText").textContent = "Encontra os 3 Terminais e responde às perguntas para abrir o Portal!";
+
+      atualizarHUD();
+      redimensionarCanvas();
+
+      if (jogo.timerInterval) clearInterval(jogo.timerInterval);
+      jogo.timerInterval = setInterval(() => {
+        if (jogo.ativo && !jogo.pausadoQuiz) {
+          jogo.tempoDecorrido = Math.floor((Date.now() - jogo.inicioTempo) / 1000);
+          document.getElementById("hudTimer").textContent = formatarTempo(jogo.tempoDecorrido);
+        }
+      }, 1000);
+
+      if (jogo.animFrameId) cancelAnimationFrame(jogo.animFrameId);
+      loopRenderizacao();
+
+      mostrarToast(`${mundo.icone} Bem-vindo a ${mundo.nome}!`);
+    }
+
+    function regenerarMapaAtual() {
+      if (!jogo.ativo) return;
+      iniciarNivel(jogo.mundoId);
+      mostrarToast("🔄 Novo labirinto gerado!");
+    }
+
+    function voltarAoMenu() {
+      jogo.ativo = false;
+      if (jogo.timerInterval) clearInterval(jogo.timerInterval);
+      if (jogo.animFrameId) cancelAnimationFrame(jogo.animFrameId);
+
+      document.getElementById("gameScreen").classList.add("hidden");
+      document.getElementById("gameScreen").classList.remove("flex");
+      document.getElementById("menuScreen").classList.remove("hidden");
+
+      document.getElementById("hudStats").classList.add("hidden");
+      document.getElementById("btnNewMap").classList.add("hidden");
+      document.getElementById("btnMenu").classList.add("hidden");
+      atualizarUIMenu();
+    }
+
+    function atualizarHUD() {
+      document.getElementById("hudHearts").textContent = "❤️".repeat(jogo.vidas) + "🖤".repeat(Math.max(0, jogo.maxVidas - jogo.vidas));
+      document.getElementById("hudKeys").textContent = `${jogo.chaves}/${CHAVES_NECESSARIAS}`;
+      document.getElementById("hudScore").textContent = jogo.pontosNivel;
+
+      const comboEl = document.getElementById("comboIndicator");
+      if (jogo.combo >= 2) {
+        comboEl.textContent = `🔥 Combo x${jogo.combo}`;
+        comboEl.classList.remove("hidden");
+      } else {
+        comboEl.classList.add("hidden");
+      }
+    }
+
+    function formatarTempo(segundos) {
+      const m = String(Math.floor(segundos / 60)).padStart(2, "0");
+      const s = String(segundos % 60).padStart(2, "0");
+      return `${m}:${s}`;
+    }
+
+    let toastTimeout = null;
+    function mostrarToast(msg) {
+      const el = document.getElementById("gameToast");
+      el.textContent = msg;
+      el.style.opacity = "1";
+      if (toastTimeout) clearTimeout(toastTimeout);
+      toastTimeout = setTimeout(() => {
+        el.style.opacity = "0";
+      }, 2400);
+    }
+
+    /**
+     * =========================================================================
+     * 7. MOVIMENTO E INTERAÇÃO COM OBJETOS DO MAPA
+     * =========================================================================
+     */
+    function tratarTeclado(e) {
+      if (!jogo.ativo || jogo.pausadoQuiz) return;
+
+      const key = e.key.toLowerCase();
+      if (["arrowup", "w"].includes(key)) {
+        e.preventDefault();
+        moverJogador(0, -1);
+      } else if (["arrowdown", "s"].includes(key)) {
+        e.preventDefault();
+        moverJogador(0, 1);
+      } else if (["arrowleft", "a"].includes(key)) {
+        e.preventDefault();
+        moverJogador(-1, 0);
+      } else if (["arrowright", "d"].includes(key)) {
+        e.preventDefault();
+        moverJogador(1, 0);
+      }
+    }
+
+    function moverJogador(dx, dy) {
+      if (!jogo.ativo || jogo.pausadoQuiz) return;
+
+      const nx = jogo.jogador.x + dx;
+      const ny = jogo.jogador.y + dy;
+
+      if (nx < 0 || nx >= COLS || ny < 0 || ny >= ROWS) return;
+
+      const celula = jogo.mapa[ny][nx];
+
+      // Parede bloqueia movimento
+      if (celula === 1) return;
+
+      // Avançar posição
+      jogo.jogador.x = nx;
+      jogo.jogador.y = ny;
+      sfx.step();
+
+      // Verificar interações na célula
+      if (celula === 2) {
+        // Terminal de Pergunta TIC
+        sfx.terminalOpen();
+        abrirDesafioTerminal(nx, ny);
+      } else if (celula === 4) {
+        // Cristal de Bónus
+        jogo.mapa[ny][nx] = 0;
+        jogo.pontosNivel += 50;
+        criarParticulas(nx, ny, "#38bdf8", 12);
+        sfx.pickup();
+        atualizarHUD();
+        mostrarToast("💎 Cristal de Dados recolhido! +50 pts");
+      } else if (celula === 5) {
+        // Coração de Energia
+        jogo.mapa[ny][nx] = 0;
+        if (jogo.vidas < jogo.maxVidas) {
+          jogo.vidas++;
+          mostrarToast("❤️ Energia restaurada!");
+        } else {
+          jogo.pontosNivel += 75;
+          mostrarToast("❤️ Energia no máximo! Bónus +75 pts");
+        }
+        criarParticulas(nx, ny, "#f43f5e", 12);
+        sfx.pickup();
+        atualizarHUD();
+      } else if (celula === 3) {
+        // Portal de Saída
+        if (jogo.chaves >= CHAVES_NECESSARIAS) {
+          concluirNivel();
+        } else {
+          const faltam = CHAVES_NECESSARIAS - jogo.chaves;
+          sfx.wrong();
+          mostrarToast(`🔒 Portal trancado! Faltam ${faltam} chave(s).`);
+        }
+      }
+    }
+
+    /**
+     * =========================================================================
+     * 8. SISTEMA DE PERGUNTAS E FEEDBACK EDUCATIVO
+     * =========================================================================
+     */
+    function selecionarPergunta() {
+      const mundo = MUNDOS[jogo.mundoId];
+      // Priorizar perguntas dos temas do mundo atual que ainda não saíram
+      let candidatas = BANCO_PERGUNTAS.filter(
+        (p, idx) => !jogo.perguntasUsadas.has(idx) && mundo.temasPreferidos.includes(p.tema)
+      );
+
+      // Se já esgotou as preferidas, usar qualquer pergunta ainda não usada
+      if (candidatas.length === 0) {
+        candidatas = BANCO_PERGUNTAS.filter((_, idx) => !jogo.perguntasUsadas.has(idx));
+      }
+
+      // Se já saíram todas do banco, reiniciar histórico
+      if (candidatas.length === 0) {
+        jogo.perguntasUsadas.clear();
+        candidatas = [...BANCO_PERGUNTAS];
+      }
+
+      const escolhida = candidatas[Math.floor(Math.random() * candidatas.length)];
+      const originalIndex = BANCO_PERGUNTAS.indexOf(escolhida);
+      jogo.perguntasUsadas.add(originalIndex);
+      return escolhida;
+    }
+
+    function abrirDesafioTerminal(tx, ty) {
+      jogo.pausadoQuiz = true;
+      jogo.terminalAtual = { x: tx, y: ty };
+
+      const q = selecionarPergunta();
+      jogo.perguntaAtual = q;
+
+      document.getElementById("quizTopicBadge").textContent = q.tema;
+      document.getElementById("quizQuestionText").textContent = q.pergunta;
+
+      const feedbackBox = document.getElementById("quizFeedbackBox");
+      feedbackBox.classList.add("hidden");
+      document.getElementById("quizContinueBtn").classList.add("hidden");
+
+      const container = document.getElementById("quizOptionsContainer");
+      container.innerHTML = "";
+
+      const letras = ["A", "B", "C", "D"];
+      q.opcoes.forEach((textoOpcao, index) => {
+        const btn = document.createElement("button");
+        btn.className =
+          "w-full text-left p-3.5 rounded-xl bg-slate-800/90 hover:bg-slate-700/90 border border-slate-700 hover:border-cyan-400/60 text-sm text-slate-100 flex items-center gap-3 transition cursor-pointer";
+        btn.innerHTML = `
+          <span class="w-7 h-7 rounded-lg bg-slate-900 border border-slate-600 flex items-center justify-center font-mono-code font-bold text-xs text-cyan-300 shrink-0">
+            ${letras[index]}
+          </span>
+          <span>${textoOpcao}</span>
+        `;
+        btn.onclick = () => responderPergunta(index, btn);
+        container.appendChild(btn);
+      });
+
+      document.getElementById("quizModal").classList.remove("hidden");
+    }
+
+    function responderPergunta(indiceEscolhido, botaoClicado) {
+      const q = jogo.perguntaAtual;
+      const botoes = document.querySelectorAll("#quizOptionsContainer button");
+
+      // Bloquear novos cliques
+      botoes.forEach((b) => {
+        b.disabled = true;
+        b.classList.remove("hover:bg-slate-700/90", "hover:border-cyan-400/60", "cursor-pointer");
+      });
+
+      const acertou = indiceEscolhido === q.correta;
+      const feedbackBox = document.getElementById("quizFeedbackBox");
+      const feedbackTitle = document.getElementById("quizFeedbackTitle");
+      const feedbackExp = document.getElementById("quizFeedbackExplanation");
+
+      // Destacar resposta correta e incorreta
+      botoes[q.correta].classList.remove("bg-slate-800/90", "border-slate-700");
+      botoes[q.correta].classList.add("bg-emerald-500/20", "border-emerald-400", "text-emerald-100");
+
+      if (acertou) {
+        sfx.correct();
+        jogo.acertos++;
+        jogo.combo++;
+        const bonusCombo = jogo.combo > 1 ? (jogo.combo - 1) * 25 : 0;
+        const ganho = 100 + bonusCombo;
+        jogo.pontosNivel += ganho;
+        jogo.chaves++;
+
+        // Desativar terminal no mapa
+        jogo.mapa[jogo.terminalAtual.y][jogo.terminalAtual.x] = 0;
+        criarParticulas(jogo.terminalAtual.x, jogo.terminalAtual.y, "#fbbf24", 18);
+
+        feedbackBox.className = "rounded-xl p-3.5 text-xs sm:text-sm leading-relaxed border bg-emerald-950/60 border-emerald-500/50";
+        feedbackTitle.className = "font-bold mb-1 text-emerald-300";
+        feedbackTitle.textContent = `✅ Resposta Certa! +${ganho} pontos e +1 Chave 🔑`;
+        feedbackExp.textContent = q.explicacao;
+
+        if (jogo.chaves >= CHAVES_NECESSARIAS) {
+          document.getElementById("missionObjectiveText").textContent = "🎉 Todas as chaves recolhidas! Corre para o Portal de Saída!";
+        }
+      } else {
+        sfx.wrong();
+        jogo.erros++;
+        jogo.combo = 0;
+        jogo.vidas--;
+
+        botaoClicado.classList.remove("bg-slate-800/90", "border-slate-700");
+        botaoClicado.classList.add("bg-rose-500/20", "border-rose-400", "text-rose-100");
+
+        feedbackBox.className = "rounded-xl p-3.5 text-xs sm:text-sm leading-relaxed border bg-rose-950/60 border-rose-500/50";
+        feedbackTitle.className = "font-bold mb-1 text-rose-300";
+        feedbackTitle.textContent = "❌ Resposta Incorreta (-1 Energia ❤️)";
+        feedbackExp.textContent = q.explicacao;
+      }
+
+      atualizarHUD();
+      feedbackBox.classList.remove("hidden");
+      document.getElementById("quizContinueBtn").classList.remove("hidden");
+    }
+
+    function fecharModalQuiz() {
+      document.getElementById("quizModal").classList.add("hidden");
+      jogo.pausadoQuiz = false;
+
+      if (jogo.vidas <= 0) {
+        jogo.ativo = false;
+        document.getElementById("gameOverModal").classList.remove("hidden");
+      } else if (jogo.chaves >= CHAVES_NECESSARIAS) {
+        mostrarToast("🚪 O Portal de Saída está aberto!");
+      }
+    }
+
+    function fecharGameOverMenu() {
+      document.getElementById("gameOverModal").classList.add("hidden");
+      voltarAoMenu();
+    }
+
+    function tentarNovamenteNivel() {
+      document.getElementById("gameOverModal").classList.add("hidden");
+      iniciarNivel(jogo.mundoId);
+    }
+
+    /**
+     * =========================================================================
+     * 9. CONCLUSÃO DE NÍVEL E ATRIBUIÇÃO DE MEDALHAS
+     * =========================================================================
+     */
+    function concluirNivel() {
+      jogo.ativo = false;
+      if (jogo.timerInterval) clearInterval(jogo.timerInterval);
+      sfx.victory();
+
+      // Bónus de conclusão
+      const bonusTempo = Math.max(0, 180 - jogo.tempoDecorrido);
+      const pontuacaoFinal = jogo.pontosNivel + bonusTempo;
+      progresso.pontosTotais += pontuacaoFinal;
+
+      if (!progresso.mundosConcluidos.includes(jogo.mundoId)) {
+        progresso.mundosConcluidos.push(jogo.mundoId);
+      }
+
+      // Verificar novas medalhas desbloqueadas
+      const novasMedalhas = [];
+      const mapaMedalhaMundo = ["m_escola", "m_ciber", "m_masmorra", "m_espaco"];
+      const idMedalhaMundo = mapaMedalhaMundo[jogo.mundoId];
+
+      if (idMedalhaMundo && !progresso.medalhasDesbloqueadas.includes(idMedalhaMundo)) {
+        progresso.medalhasDesbloqueadas.push(idMedalhaMundo);
+        novasMedalhas.push(idMedalhaMundo);
+      }
+
+      if (jogo.erros === 0 && !progresso.medalhasDesbloqueadas.includes("m_perfeito")) {
+        progresso.medalhasDesbloqueadas.push("m_perfeito");
+        novasMedalhas.push("m_perfeito");
+      }
+
+      if (progresso.mundosConcluidos.length >= 4 && !progresso.medalhasDesbloqueadas.includes("m_mestre")) {
+        progresso.medalhasDesbloqueadas.push("m_mestre");
+        novasMedalhas.push("m_mestre");
+      }
+
+      guardarProgresso();
+
+      // Preencher modal de vitória
+      const mundo = MUNDOS[jogo.mundoId];
+      document.getElementById("victoryWorldTitle").textContent = `${mundo.nome} Concluído!`;
+      document.getElementById("victoryScore").textContent = pontuacaoFinal;
+      document.getElementById("victoryTime").textContent = formatarTempo(jogo.tempoDecorrido);
+
+      const totalResp = jogo.acertos + jogo.erros;
+      const precisao = totalResp > 0 ? Math.round((jogo.acertos / totalResp) * 100) : 100;
+      document.getElementById("victoryAccuracy").textContent = `${precisao}%`;
+
+      const badgeBox = document.getElementById("victoryNewBadgeBox");
+      if (novasMedalhas.length > 0) {
+        const med = MEDALHAS_DEFINICAO.find((m) => m.id === novasMedalhas[0]);
+        document.getElementById("victoryNewBadgeIcon").textContent = med.icone;
+        document.getElementById("victoryNewBadgeName").textContent = med.titulo;
+        badgeBox.classList.remove("hidden");
+      } else {
+        badgeBox.classList.add("hidden");
+      }
+
+      const btnNext = document.getElementById("btnNextWorld");
+      if (jogo.mundoId < MUNDOS.length - 1) {
+        btnNext.textContent = `Mundo ${jogo.mundoId + 2}: ${MUNDOS[jogo.mundoId + 1].nome} →`;
+      } else {
+        btnNext.textContent = "Jogar Novamente (Novo Mapa) 🔄";
+      }
+
+      document.getElementById("victoryModal").classList.remove("hidden");
+    }
+
+    function avancarProximoMundo() {
+      document.getElementById("victoryModal").classList.add("hidden");
+      const proximo = (jogo.mundoId + 1) % MUNDOS.length;
+      iniciarNivel(proximo);
+    }
+
+    function fecharModalVitoriaVoltarMenu() {
+      document.getElementById("victoryModal").classList.add("hidden");
+      voltarAoMenu();
+    }
+
+    function abrirModalMedalhasFromVictory() {
+      document.getElementById("victoryModal").classList.add("hidden");
+      abrirModalMedalhas();
+    }
+
+    /**
+     * =========================================================================
+     * 10. SALA DE MEDALHAS E GERADOR DE CRACHÁ PNG PARA MICROSOFT TEAMS
+     * =========================================================================
+     */
+    function abrirModalMedalhas() {
+      const grid = document.getElementById("badgesGrid");
+      grid.innerHTML = "";
+
+      MEDALHAS_DEFINICAO.forEach((med) => {
+        const desbloqueada = progresso.medalhasDesbloqueadas.includes(med.id);
+        const card = document.createElement("div");
+        card.className = desbloqueada
+          ? "rounded-xl p-4 bg-slate-800/90 border border-amber-500/40 flex flex-col justify-between gap-3 shadow-md"
+          : "rounded-xl p-4 bg-slate-950/60 border border-slate-800 opacity-60 flex flex-col justify-between gap-3";
+
+        card.innerHTML = `
+          <div class="flex items-start gap-3">
+            <div class="w-12 h-12 rounded-xl flex items-center justify-center text-2xl shrink-0" style="background: ${desbloqueada ? med.corPrimaria + '33' : '#1e293b'}; border: 1px solid ${desbloqueada ? med.corSecundaria : '#334155'}">
+              ${desbloqueada ? med.icone : "🔒"}
+            </div>
+            <div>
+              <span class="text-[10px] font-bold uppercase tracking-wider ${desbloqueada ? 'text-amber-400' : 'text-slate-500'}">
+                ${desbloqueada ? "Conquistada" : "Bloqueada"}
+              </span>
+              <h4 class="text-sm font-extrabold text-white leading-tight">${med.titulo}</h4>
+              <p class="text-xs text-slate-400 mt-1">${med.descricao}</p>
+            </div>
+          </div>
+          ${
+            desbloqueada
+              ? `<button onclick="descarregarMedalhaPNG('${med.id}')" class="w-full py-2 px-3 rounded-lg bg-gradient-to-r from-amber-500 to-yellow-400 hover:from-amber-400 hover:to-yellow-300 text-slate-950 font-extrabold text-xs flex items-center justify-center gap-1.5 transition cursor-pointer">
+                  <span>⬇️</span> Descarregar Crachá PNG (Teams)
+                </button>`
+              : `<div class="text-[11px] text-center text-slate-500 py-1.5 border border-slate-800 rounded-lg">Completa o desafio para desbloquear</div>`
+          }
+        `;
+        grid.appendChild(card);
+      });
+
+      document.getElementById("trophiesModal").classList.remove("hidden");
+    }
+
+    function fecharModalMedalhas() {
+      document.getElementById("trophiesModal").classList.add("hidden");
+    }
+
+    /**
+     * Desenha um crachá circular/hexagonal profissional num Canvas 600x600
+     * e exporta automaticamente como ficheiro .PNG pronto para o Microsoft Teams.
+     */
+    function descarregarMedalhaPNG(medalhaId) {
+      const med = MEDALHAS_DEFINICAO.find((m) => m.id === medalhaId);
+      if (!med) return;
+
+      const canvas = document.getElementById("badgeExportCanvas");
+      const ctx = canvas.getContext("2d");
+      const W = canvas.width;
+      const H = canvas.height;
+      const cx = W / 2;
+      const cy = H / 2;
+
+      ctx.clearRect(0, 0, W, H);
+
+      // Fundo escuro elegante
+      const bgGrad = ctx.createRadialGradient(cx, cy, 40, cx, cy, 300);
+      bgGrad.addColorStop(0, "#1e293b");
+      bgGrad.addColorStop(1, "#090d16");
+      ctx.fillStyle = bgGrad;
+      ctx.beginPath();
+      ctx.arc(cx, cy, 290, 0, Math.PI * 2);
+      ctx.fill();
+
+      // Anel exterior colorido
+      ctx.lineWidth = 14;
+      const ringGrad = ctx.createLinearGradient(0, 0, W, H);
+      ringGrad.addColorStop(0, med.corSecundaria);
+      ringGrad.addColorStop(1, med.corPrimaria);
+      ctx.strokeStyle = ringGrad;
+      ctx.beginPath();
+      ctx.arc(cx, cy, 276, 0, Math.PI * 2);
+      ctx.stroke();
+
+      // Anel interior tracejado
+      ctx.save();
+      ctx.setLineDash([8, 8]);
+      ctx.lineWidth = 2;
+      ctx.strokeStyle = "rgba(255,255,255,0.25)";
+      ctx.beginPath();
+      ctx.arc(cx, cy, 252, 0, Math.PI * 2);
+      ctx.stroke();
+      ctx.restore();
+
+      // Cabeçalho do Crachá
+      ctx.fillStyle = med.corSecundaria;
+      ctx.font = "bold 20px Inter, sans-serif";
+      ctx.textAlign = "center";
+      ctx.fillText("CYBERQUEST TIC • 8.º ANO", cx, 115);
+
+      // Ícone central grande
+      ctx.font = "115px serif";
+      ctx.fillText(med.icone, cx, 250);
+
+      // Título da Medalha
+      ctx.fillStyle = "#ffffff";
+      ctx.font = "800 30px Inter, sans-serif";
+      ctx.fillText(med.titulo, cx, 325);
+
+      // Faixa com o Nome do Aluno
+      const nomeAluno = (progresso.nomeAluno || "").trim() || "Aluno(a) de TIC";
+      ctx.fillStyle = med.corPrimaria;
+      ctx.beginPath();
+      ctx.roundRect(cx - 190, 355, 380, 48, 24);
+      ctx.fill();
+
+      ctx.fillStyle = "#ffffff";
+      ctx.font = "bold 22px Inter, sans-serif";
+      ctx.fillText(nomeAluno, cx, 386);
+
+      // Pontuação e Data
+      const dataHoje = new Date().toLocaleDateString("pt-PT");
+      ctx.fillStyle = "#cbd5e1";
+      ctx.font = "600 18px Inter, sans-serif";
+      ctx.fillText(`Pontuação Total: ${progresso.pontosTotais} pts • ${dataHoje}`, cx, 442);
+
+      // Código de verificação anti-batota simples
+      const hashBase = `${nomeAluno}-${med.id}-${progresso.pontosTotais}`;
+      let hash = 0;
+      for (let i = 0; i < hashBase.length; i++) {
+        hash = (hash << 5) - hash + hashBase.charCodeAt(i);
+        hash |= 0;
+      }
+      const codigoVerificacao = `TIC8-${Math.abs(hash).toString(16).toUpperCase().slice(0, 6)}`;
+
+      ctx.fillStyle = "#64748b";
+      ctx.font = "bold 15px monospace";
+      ctx.fillText(`CÓDIGO: ${codigoVerificacao}`, cx, 482);
+
+      // Trigger Download PNG
+      const link = document.createElement("a");
+      const slug = med.titulo.toLowerCase().replace(/[^a-z0-9]+/g, "-");
+      link.download = `Medalha-Teams-${slug}.png`;
+      link.href = canvas.toDataURL("image/png");
+      link.click();
+
+      sfx.pickup();
+      mostrarToast("🏅 Crachá PNG descarregado! Pronto para o Teams.");
+    }
+
+    /**
+     * =========================================================================
+     * 11. MOTOR DE RENDERIZAÇÃO 2D EM CANVAS (ESTILO RPG POLIDO)
+     * =========================================================================
+     */
+    const canvas = document.getElementById("gameCanvas");
+    const ctx = canvas.getContext("2d");
+
+    function redimensionarCanvas() {
+      const wrapper = document.getElementById("canvasWrapper");
+      if (!wrapper) return;
+      const rect = wrapper.getBoundingClientRect();
+      const dpr = window.devicePixelRatio || 1;
+      canvas.width = Math.max(300, Math.floor(rect.width * dpr));
+      canvas.height = Math.max(240, Math.floor(rect.height * dpr));
+      ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+    }
+
+    function criarParticulas(gx, gy, cor, quantidade = 10) {
+      for (let i = 0; i < quantidade; i++) {
+        const ang = Math.random() * Math.PI * 2;
+        const vel = 0.02 + Math.random() * 0.06;
+        jogo.particulas.push({
+          x: gx + 0.5,
+          y: gy + 0.5,
+          vx: Math.cos(ang) * vel,
+          vy: Math.sin(ang) * vel,
+          vida: 1.0,
+          cor
+        });
+      }
+    }
+
+    function loopRenderizacao() {
+      if (!jogo.ativo && document.getElementById("gameScreen").classList.contains("hidden")) {
+        return;
+      }
+
+      const wrapper = document.getElementById("canvasWrapper");
+      const viewW = wrapper.clientWidth;
+      const viewH = wrapper.clientHeight;
+      const mundo = MUNDOS[jogo.mundoId];
+      const pal = mundo.paleta;
+
+      // Limpar fundo
+      ctx.fillStyle = pal.fundo;
+      ctx.fillRect(0, 0, viewW, viewH);
+
+      // Calcular tamanho ideal de cada célula para caber centrado no ecrã
+      const tileSize = Math.floor(Math.min((viewW - 24) / COLS, (viewH - 24) / ROWS));
+      const offsetX = Math.floor((viewW - tileSize * COLS) / 2);
+      const offsetY = Math.floor((viewH - tileSize * ROWS) / 2);
+
+      const tempo = Date.now() / 1000;
+
+      // Interpolação suave do movimento do jogador
+      jogo.jogador.renderX += (jogo.jogador.x - jogo.jogador.renderX) * 0.32;
+      jogo.jogador.renderY += (jogo.jogador.y - jogo.jogador.renderY) * 0.32;
+
+      // Desenhar Mapa
+      for (let y = 0; y < ROWS; y++) {
+        for (let x = 0; x < COLS; x++) {
+          const px = offsetX + x * tileSize;
+          const py = offsetY + y * tileSize;
+          const celula = jogo.mapa[y][x];
+
+          // Chão base em xadrez subtil
+          ctx.fillStyle = (x + y) % 2 === 0 ? pal.chaoA : pal.chaoB;
+          ctx.fillRect(px, py, tileSize, tileSize);
+
+          if (celula === 1) {
+            // Parede com efeito 2.5D (topo + face frontal)
+            const alturaTopo = Math.floor(tileSize * 0.72);
+            ctx.fillStyle = pal.paredeFrente;
+            ctx.fillRect(px + 1, py + 1, tileSize - 2, tileSize - 2);
+
+            ctx.fillStyle = pal.paredeTopo;
+            ctx.fillRect(px + 1, py + 1, tileSize - 2, alturaTopo);
+
+            ctx.strokeStyle = pal.paredeBorda;
+            ctx.lineWidth = 1;
+            ctx.strokeRect(px + 1.5, py + 1.5, tileSize - 3, alturaTopo - 1);
+          } else if (celula === 2) {
+            // Terminal de Pergunta TIC (com brilho pulsante)
+            const pulso = 0.75 + Math.sin(tempo * 5 + x) * 0.25;
+            ctx.fillStyle = `rgba(251, 191, 36, ${0.22 * pulso})`;
+            ctx.beginPath();
+            ctx.arc(px + tileSize / 2, py + tileSize / 2, tileSize * 0.42, 0, Math.PI * 2);
+            ctx.fill();
+
+            ctx.font = `${Math.floor(tileSize * 0.65)}px serif`;
+            ctx.textAlign = "center";
+            ctx.textBaseline = "middle";
+            ctx.fillText("🖥️", px + tileSize / 2, py + tileSize / 2 + 1);
+          } else if (celula === 3) {
+            // Portal de Saída
+            const aberto = jogo.chaves >= CHAVES_NECESSARIAS;
+            const pulso = 0.7 + Math.sin(tempo * 6) * 0.3;
+
+            ctx.fillStyle = aberto
+              ? `rgba(52, 211, 153, ${0.35 * pulso})`
+              : "rgba(244, 63, 94, 0.2)";
+            ctx.beginPath();
+            ctx.arc(px + tileSize / 2, py + tileSize / 2, tileSize * 0.45, 0, Math.PI * 2);
+            ctx.fill();
+
+            ctx.font = `${Math.floor(tileSize * 0.68)}px serif`;
+            ctx.textAlign = "center";
+            ctx.textBaseline = "middle";
+            ctx.fillText(aberto ? "🌀" : "🚪", px + tileSize / 2, py + tileSize / 2 + 1);
+          } else if (celula === 4) {
+            // Cristal de Bónus
+            const flutuacao = Math.sin(tempo * 4 + x + y) * 2.5;
+            ctx.font = `${Math.floor(tileSize * 0.56)}px serif`;
+            ctx.textAlign = "center";
+            ctx.textBaseline = "middle";
+            ctx.fillText("💎", px + tileSize / 2, py + tileSize / 2 + flutuacao);
+          } else if (celula === 5) {
+            // Coração Energia
+            const flutuacao = Math.sin(tempo * 4 + y) * 2.5;
+            ctx.font = `${Math.floor(tileSize * 0.56)}px serif`;
+            ctx.textAlign = "center";
+            ctx.textBaseline = "middle";
+            ctx.fillText("❤️", px + tileSize / 2, py + tileSize / 2 + flutuacao);
+          }
+        }
+      }
+
+      // Desenhar Jogador (Avatar estilizado com aura)
+      const jx = offsetX + jogo.jogador.renderX * tileSize + tileSize / 2;
+      const jy = offsetY + jogo.jogador.renderY * tileSize + tileSize / 2;
+      const raio = tileSize * 0.36;
+
+      // Sombra no chão
+      ctx.fillStyle = "rgba(0, 0, 0, 0.45)";
+      ctx.beginPath();
+      ctx.ellipse(jx, jy + raio * 0.85, raio * 0.85, raio * 0.35, 0, 0, Math.PI * 2);
+      ctx.fill();
+
+      // Corpo do herói
+      ctx.fillStyle = pal.jogador;
+      ctx.beginPath();
+      ctx.arc(jx, jy, raio, 0, Math.PI * 2);
+      ctx.fill();
+
+      ctx.lineWidth = 2.5;
+      ctx.strokeStyle = "#ffffff";
+      ctx.stroke();
+
+      // Visor / Olhos do avatar
+      ctx.fillStyle = "#0f172a";
+      ctx.beginPath();
+      ctx.roundRect(jx - raio * 0.55, jy - raio * 0.28, raio * 1.1, raio * 0.45, 4);
+      ctx.fill();
+
+      // Brilho digital no visor
+      ctx.fillStyle = "#38bdf8";
+      ctx.fillRect(jx - raio * 0.35, jy - raio * 0.14, raio * 0.25, raio * 0.18);
+      ctx.fillRect(jx + raio * 0.1, jy - raio * 0.14, raio * 0.25, raio * 0.18);
+
+      // Atualizar e desenhar partículas
+      for (let i = jogo.particulas.length - 1; i >= 0; i--) {
+        const p = jogo.particulas[i];
+        p.x += p.vx;
+        p.y += p.vy;
+        p.vida -= 0.04;
+
+        if (p.vida <= 0) {
+          jogo.particulas.splice(i, 1);
+          continue;
+        }
+
+        ctx.globalAlpha = p.vida;
+        ctx.fillStyle = p.cor;
+        ctx.beginPath();
+        ctx.arc(offsetX + p.x * tileSize, offsetY + p.y * tileSize, 3.5, 0, Math.PI * 2);
+        ctx.fill();
+        ctx.globalAlpha = 1;
+      }
+
+      jogo.animFrameId = requestAnimationFrame(loopRenderizacao);
+    }
+
+    function alternarSom() {
+      sfx.muted = !sfx.muted;
+      document.getElementById("btnSound").textContent = sfx.muted ? "🔇" : "🔊";
+    }
+  </script>
+</body>
+</html>
