@@ -1,0 +1,11 @@
+# Sistema operativo (Windows / Linux / macOS)
+Thumbs.db
+desktop.ini
+.DS_Store
+
+# Configurações locais do VS Code
+.vscode/
+
+# Ficheiros temporários ou de backup
+*.bak
+*.tmp
